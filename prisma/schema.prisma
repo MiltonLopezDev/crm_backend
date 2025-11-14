@@ -1,0 +1,192 @@
+// ------------------------------------------------------
+//  Datasource & Generator
+// ------------------------------------------------------
+datasource db {
+    provider = "postgresql"
+    url      = env("DATABASE_URL")
+}
+
+generator client {
+    provider = "prisma-client-js"
+}
+
+// ------------------------------------------------------
+//  Models
+// ------------------------------------------------------
+
+// -------------------- USERS (STAFF) ---------------------
+model User {
+    id              String   @id @default(uuid())
+    first_name      String
+    last_name       String
+    email           String   @unique
+    phone           String?
+    password_hashed String
+    roleId          String?
+    created_at      DateTime @default(now())
+    updated_at      DateTime @updatedAt
+
+    role             Role?         @relation(fields: [roleId], references: [id])
+    contacts         Contact[]
+    deals            Deal[]
+    activities       Activity[]
+    tickets_assigned Ticket[]      @relation("TicketAssignedTo")
+    attachments      Attachment[]
+    timeline         Timeline[]
+    user_password    userPassword?
+}
+
+model userPassword {
+    id              String   @id @default(uuid())
+    user_id         String   @unique
+    password_hashed String
+    created_at      DateTime @default(now())
+    updated_at      DateTime @updatedAt
+
+    user User @relation(fields: [user_id], references: [id])
+}
+
+// ---------------------- ROLES ----------------------------
+model Role {
+    id          String  @id @default(uuid())
+    name        String
+    description String?
+
+    users User[]
+}
+
+// ---------------------- COMPANIES ------------------------
+model Company {
+    id         String   @id @default(uuid())
+    name       String
+    website    String?
+    address    String?
+    phone      String?
+    created_at DateTime @default(now())
+    updated_at DateTime @updatedAt
+
+    contacts Contact[]
+}
+
+// ----------------------- CONTACTS ------------------------
+model Contact {
+    id         String   @id @default(uuid())
+    first_name String
+    last_name  String
+    email      String?
+    phone      String?
+    status     String // lead, prospect, customer...
+    source     String?
+    owner_id   String?
+    company_id String?
+    created_at DateTime @default(now())
+    updated_at DateTime @updatedAt
+
+    owner   User?    @relation(fields: [owner_id], references: [id])
+    company Company? @relation(fields: [company_id], references: [id])
+
+    deals      Deal[]
+    activities Activity[]
+    tickets    Ticket[]
+
+    timeline Timeline[]
+}
+
+// ----------------------- DEALS ---------------------------
+model Deal {
+    id                  String    @id @default(uuid())
+    title               String
+    amount              Decimal   @db.Decimal(10, 2)
+    stage               String // pipeline: new, proposal, negotiation...
+    contact_id          String?
+    owner_id            String?
+    expected_close_date DateTime?
+    created_at          DateTime  @default(now())
+    updated_at          DateTime  @updatedAt
+
+    contact     Contact?     @relation(fields: [contact_id], references: [id])
+    owner       User?        @relation(fields: [owner_id], references: [id])
+    activities  Activity[]
+    attachments Attachment[]
+    timeline    Timeline[]
+}
+
+// ----------------------- ACTIVITIES -----------------------
+model Activity {
+    id          String    @id @default(uuid())
+    type        String // call, meeting, task...
+    title       String
+    description String?
+    due_date    DateTime?
+    completed   Boolean   @default(false)
+    contact_id  String?
+    deal_id     String?
+    owner_id    String?
+    created_at  DateTime  @default(now())
+    updated_at  DateTime  @updatedAt
+
+    contact Contact? @relation(fields: [contact_id], references: [id])
+    deal    Deal?    @relation(fields: [deal_id], references: [id])
+    owner   User?    @relation(fields: [owner_id], references: [id])
+
+    attachments Attachment[]
+    timeline    Timeline[]
+}
+
+// ----------------------- TICKETS --------------------------
+model Ticket {
+    id          String   @id @default(uuid())
+    title       String
+    description String?
+    status      String // open, in_progress, solved, closed
+    priority    String? // low, medium, high, urgent
+    contact_id  String?
+    reported_by String?
+    assigned_to String?
+    created_at  DateTime @default(now())
+    updated_at  DateTime @updatedAt
+
+    contact      Contact? @relation(fields: [contact_id], references: [id])
+    assignedUser User?    @relation("TicketAssignedTo", fields: [assigned_to], references: [id])
+
+    attachments Attachment[]
+    timeline    Timeline[]
+}
+
+// ---------------------- ATTACHMENTS -----------------------
+model Attachment {
+    id         String   @id @default(uuid())
+    fileUrl    String
+    fileType   String?
+    ticketId   String?
+    dealId     String?
+    activityId String?
+    uploadedBy String?
+    created_at DateTime @default(now())
+
+    ticket   Ticket?   @relation(fields: [ticketId], references: [id])
+    deal     Deal?     @relation(fields: [dealId], references: [id])
+    activity Activity? @relation(fields: [activityId], references: [id])
+    uploader User?     @relation(fields: [uploadedBy], references: [id])
+}
+
+// ----------------------- TIMELINE -------------------------
+model Timeline {
+    id          String   @id @default(uuid())
+    entity_type String // contact, deal, ticket...
+    entity_id   String
+    action      String // created, updated, note...
+    description String?
+    user_id     String?
+    created_at  DateTime @default(now())
+
+    user        User?     @relation(fields: [user_id], references: [id])
+    contact     Contact?  @relation(fields: [contact_id], references: [id])
+    contact_id  String?
+    deal        Deal?     @relation(fields: [deal_id], references: [id])
+    deal_id     String?
+    activity    Activity? @relation(fields: [activity_id], references: [id])
+    activity_id String?
+    ticket      Ticket?   @relation(fields: [ticket_id], references: [id])
+    ticket_id   String?
+}
